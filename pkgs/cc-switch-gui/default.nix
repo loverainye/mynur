@@ -19,11 +19,11 @@
 
 stdenv.mkDerivation rec {
   pname = "cc-switch";
-  version = "4.0.44";
+  version = "4.0.45";
 
   src = fetchurl {
     url = "https://github.com/farion1231/cc-switch/releases/download/v${version}/CC-Switch-v${version}-Linux-x86_64.deb";
-    hash = "sha256-hyaxMjnlIEsS6P7+e5WDs05AfSKxcsbrj+h7QigIDGU=";
+    hash = "sha256-XoPinKt2EGNx0Nxuw1sV+UF0uH3HT8ggN/YIpibKcFY=";
   };
 
   nativeBuildInputs = [ autoPatchelfHook makeWrapper ];
