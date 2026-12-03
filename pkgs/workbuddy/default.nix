@@ -52,12 +52,12 @@
 
 stdenv.mkDerivation rec {
   pname = "workbuddy";
-  version = "5.11.6.44396970";
+  version = "5.11.8.45417984";
 
   src = fetchurl {
-    url = "https://download.codebuddy.cn/workbuddy/saas/linux-x64-deb/WorkBuddy-linux-x64-deb-5.11.6.44396970-0f347fd9.deb";
+    url = "https://download.codebuddy.cn/workbuddy/saas/linux-x64-deb/WorkBuddy-linux-x64-deb-5.11.8.45417984-2cb2a2cb.deb";
     # The endpoint reports f6451117..., while the current CDN object verifies as c5db5f26....
-    hash = "sha256-Lu/l4ed3vIQSuL/mC5rLTMuiBZWopO7a8SARnjoVbeg=";
+    hash = "sha256-kW0ajgjzOwtjdtb+mdMP4+FbpoCgP36+UCN+6NdXaiI=";
   };
 
   nativeBuildInputs = [
