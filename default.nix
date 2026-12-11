@@ -27,6 +27,7 @@
   v2rayn = pkgs.callPackage ./pkgs/v2rayn { };
   daed = pkgs.callPackage ./pkgs/daed { };
   honk = pkgs.callPackage ./pkgs/honk { };
+  cloudflare-cli = pkgs.callPackage ./pkgs/cloudflare-cli { };
   xdg-desktop-portal-generic = pkgs.callPackage ./pkgs/xdg-desktop-portal-generic { };
   qwen-code = pkgs.callPackage ./pkgs/qwen-code { };
   fcitx5-vinput = pkgs.callPackage ./pkgs/fcitx5-vinput { };
