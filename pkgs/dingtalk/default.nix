@@ -24,7 +24,6 @@
   fribidi,
   gdk-pixbuf,
   glib,
-  gtkglext,
   gnutls,
   graphite2,
   gtk3,
@@ -100,7 +99,6 @@ let
     fribidi
     gdk-pixbuf
     glib
-    gtkglext
     gnutls
     graphite2
     gtk3
@@ -161,11 +159,11 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "dingtalk";
-  version = "com.alibabainc.dingtalk_8.3.1.260917001";
+  version = "com.alibabainc.dingtalk_9.0.10.011120";
 
   src = fetchurl {
-    url = "https://dtapp-pub.dingtalk.com/dingtalk-desktop/xc_dingtalk_update/linux_deb/Release/com.alibabainc.dingtalk_8.3.1.260917001_amd64.deb";
-    hash = "sha256-9OLYO2e0dAKj9XVxNSYqDkuku7ACurbfLTyCwOzSnnk=";
+    url = "https://dtapp-pub.dingtalk.com/dingtalk-desktop/xc_dingtalk_update/linux_deb/Release/com.alibabainc.dingtalk_9.0.10.011120_amd64.deb";
+    hash = "sha256-mr5M5OVQSe+rqJymgdR6iVuHNzD1ucF9njqmueLqE/0=";
   };
 
   nativeBuildInputs = [
@@ -195,6 +193,10 @@ stdenv.mkDerivation (finalAttrs: {
     rm -f release/{libgtk*,libgtk-x11-2.0.so.*,libharfbuzz*,libicu*,libidn2*,libjpeg*,libm.so.*,libnghttp2*}
     rm -f release/{libpango-1.0.*,libpangocairo-1.0.*,libpangoft2-1.0.*,libpcre2*,libpng*,libpsl*,libQt5*,libssh2*}
     rm -f release/{libssl.so.[^1]*,libssl.so.1[^.]*,libstdc++.so.6,libstdc++*,libunistring*,libvk*,libvulkan*,libxcb*,libz*}
+    # The optional diagnostic helper is linked against GTK2. The main client
+    # and its runtime libraries use GTK3, so omit this helper to avoid pulling
+    # the removed gtk2/gtkglext dependency into the package.
+    rm -f release/doctor
     rm -rf release/{imageformats,platform*,swiftshader,xcbglintegrations}
     rm -rf release/Resources/{i18n/tool/*.exe,qss/mac}
 
