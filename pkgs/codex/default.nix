@@ -15,11 +15,11 @@ let
 in
 stdenv.mkDerivation rec {
   pname = "codex";
-  version = "rust-v0.176.1";
+  version = "rust-v0.177.3";
 
   src = fetchurl {
     url = "https://github.com/openai/codex/releases/download/${version}/codex-package-${target}.tar.gz";
-    hash = "sha256-0hu5uE8KmyzhiQAsW3KQuVORQbiTLGLtCl/xO4oGSYk=";
+    hash = "sha256-OFrSO6blyD/s09uo4B8Dsao/htGD4IKKDnr4aZ8NuFA=";
   };
 
   dontUnpack = true;
