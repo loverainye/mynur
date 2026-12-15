@@ -20,7 +20,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       build_ref: ${{ steps.build-ref.outputs.ref }}
-      intellij_idea_updated: ${{ steps.build-ref.outputs.intellij_idea_updated }}
     permissions:
       contents: write
     
@@ -94,13 +93,7 @@ jobs:
 
       - name: Select revision for cache build
         id: build-ref
-        run: |
-          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          if git diff --quiet "$GITHUB_SHA" HEAD -- pkgs/intellij-idea; then
-            echo "intellij_idea_updated=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "intellij_idea_updated=true" >> "$GITHUB_OUTPUT"
-          fi
+        run: echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       
       - name: Post update summary
         if: steps.check.outputs.has_updates == 'true'
@@ -139,5 +132,4 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       ref: ${{ needs.check-updates.outputs.build_ref }}
-      skip_intellij_idea: ${{ needs.check-updates.outputs.intellij_idea_updated != 'true' }}
     secrets: inherit
