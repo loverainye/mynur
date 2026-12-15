@@ -7,7 +7,7 @@ let
     owner = "code-yeongyu";
     repo = "oh-my-openagent";
     rev = "v${version}";
-    hash = "sha256-Pa2p3DGW9gUmkIdI3x78B0Zrzm5ZT9qgAbJqnadXZds=";
+    hash = "sha256-Ir6rItbX0u4MktNLY55ntHQaR8cjxPDACCPxI93TEcE=";
   };
 
   node_modules = pkgs.stdenv.mkDerivation {
@@ -33,12 +33,14 @@ let
     dontFixup = true;
     outputHashMode = "recursive";
     # v5.0.0-beta.7；若安装器参数变化，需重新验证此固定输出 hash。
-    outputHash = "sha256-HyY2uxRviyA3qDuwSGsfY4LWcWDwYlBuT9LlCD5vYds=";
+    outputHash = "sha256-W/+GNWa7+iYRW5KhrP8mQ1mvca5FUIGvGbNmKXQJLW8=";
   };
 in
 pkgs.stdenv.mkDerivation {
   pname = "oh-my-opencode";
   inherit version src;
+
+  patches = [ ./patches/senpi-use-prefetched-dependencies.patch ];
 
   nativeBuildInputs = [ pkgs.bun pkgs.nodejs pkgs.makeWrapper pkgs.git ];
 
