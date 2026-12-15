@@ -27,8 +27,7 @@ nix build .#<package> --print-build-logs
 nix run .#nix-fast-build -- \
   --flake .#checks.x86_64-linux \
   --skip-cached \
-  --no-link \
-  --fail-fast
+  --no-link
 
 # 验证自动更新检查
 bash tests/check-updates.sh

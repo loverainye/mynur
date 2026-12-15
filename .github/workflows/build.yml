@@ -40,5 +40,4 @@ jobs:
           nix run .#nix-fast-build -- \
             --flake .#checks.x86_64-linux \
             --skip-cached \
-            --no-link \
-            --fail-fast
+            --no-link
