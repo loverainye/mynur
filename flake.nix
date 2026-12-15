@@ -15,9 +15,11 @@
         };
       };
       packages = import ./. { inherit pkgs; };
-      # The upstream license forbids redistributing the published artifacts,
-      # so this package must not be uploaded to the public Cachix cache.
-      cacheablePackages = builtins.removeAttrs packages [ "wechatpay-dev-cli" ];
+      # These upstream licenses restrict redistribution of the published binaries.
+      cacheablePackages = builtins.removeAttrs packages [
+        "wechatpay-dev-cli"
+        "intellij-idea"
+      ];
       checkUpdates = pkgs.runCommand "check-updates" {
         nativeBuildInputs = with pkgs; [
           bash

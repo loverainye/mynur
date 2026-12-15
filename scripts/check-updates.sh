@@ -14,6 +14,7 @@ CODEX_RELEASE_BASE_URL="https://github.com/openai/codex/releases/download"
 CC_SWITCH_GUI_REPO="farion1231/cc-switch"
 CC_SWITCH_GUI_RELEASE_BASE_URL="https://github.com/farion1231/cc-switch/releases/download"
 WORKBUDDY_UPDATE_URL="https://copilot.tencent.com/v2/update?platform=workbuddy-linux-x64-deb"
+INTELLIJ_IDEA_RELEASES_URL="https://data.services.jetbrains.com/products/releases?code=IIU&latest=true&type=release"
 
 # 格式: "包名|owner/repo|当前版本前缀|是否包含预发布版本"
 # 版本前缀: GitHub release tag 通常以 v 开头 (如 v1.18.4)，但 default.nix 中 version 字段不含 v
@@ -59,6 +60,7 @@ workbuddy_url=""
 workbuddy_sri=""
 workbuddy_apply_sri=""
 workbuddy_update_available=false
+intellij_idea_update_available=false
 
 # 工作流使用这些标记，不依赖中文摘要文本判断状态。
 print_status_markers() {
@@ -514,6 +516,57 @@ PY
   fi
 }
 
+load_intellij_idea_metadata() {
+  local curl_args=(-fsSL --retry 3 --retry-all-errors --connect-timeout 10 --max-time 30)
+  local release metadata download_url checksum
+  if ! release=$(curl "${curl_args[@]}" "$INTELLIJ_IDEA_RELEASES_URL"); then
+    record_failure "intellij-idea: 无法获取 JetBrains 稳定版元数据"
+    return 1
+  fi
+  if ! metadata=$(python3 -c '
+import json
+import re
+import sys
+
+release = json.load(sys.stdin)["IIU"][0]
+version = release["version"]
+build = release["build"]
+linux = release["downloads"]["linux"]
+url = f"https://download.jetbrains.com/idea/idea-{version}.tar.gz"
+
+if release["type"] != "release" or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
+    raise SystemExit("IntelliJ IDEA 稳定版版本无效")
+if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", build):
+    raise SystemExit("IntelliJ IDEA 构建号无效")
+if linux["link"] != url or linux["checksumLink"] != f"{url}.sha256":
+    raise SystemExit("IntelliJ IDEA x86_64 下载地址或校验地址与包定义不一致")
+print(f"{version}\t{build}\t{url}")
+' <<< "$release"); then
+    record_failure "intellij-idea: 发行元数据校验失败"
+    return 1
+  fi
+  IFS=$'\t' read -r intellij_idea_latest intellij_idea_build_number download_url <<< "$metadata"
+
+  if ! checksum=$(curl "${curl_args[@]}" "$download_url.sha256"); then
+    record_failure "intellij-idea: 无法获取 $intellij_idea_latest 的官方 SHA-256"
+    return 1
+  fi
+  if ! intellij_idea_sri=$(python3 -c '
+import base64
+import re
+import sys
+
+filename = re.escape(sys.argv[1])
+match = re.fullmatch(r"([0-9a-fA-F]{64})(?:[ \t]+\*?" + filename + r")?", sys.stdin.read().strip())
+if match is None:
+    raise SystemExit("SHA-256 格式或文件名无效")
+print("sha256-" + base64.b64encode(bytes.fromhex(match[1])).decode("ascii"))
+' "${download_url##*/}" <<< "$checksum"); then
+    record_failure "intellij-idea: 官方 SHA-256 校验值无效"
+    return 1
+  fi
+}
+
 apply_nix_updates() {
   python3 - "$@" <<'PY'
 import os
@@ -523,11 +576,11 @@ import tempfile
 from pathlib import Path
 
 arguments = sys.argv[1:]
-if not arguments or len(arguments) % 5 != 0:
-    raise SystemExit("内部错误: 更新参数必须按文件、旧版本、新版本、hash、URL 分组")
+if not arguments or len(arguments) % 6 != 0:
+    raise SystemExit("内部错误: 更新参数必须按文件、旧版本、新版本、hash、URL、构建号分组")
 
 
-def render(path, old_version, new_version, new_hash, new_url):
+def render(path, old_version, new_version, new_hash, new_url, new_build_number):
     text = path.read_text(encoding="utf-8")
     version_old = f'version = "{old_version}"'
     version_new = f'version = "{new_version}"'
@@ -552,15 +605,23 @@ def render(path, old_version, new_version, new_hash, new_url):
             + f'{url_match.group(1)}"{new_url}"'
             + text[url_match.end():]
         )
+    if new_build_number:
+        text, count = re.subn(
+            r'(?m)^([ \t]*buildNumber[ \t]*=[ \t]*)"[^"\n]+"',
+            lambda match: f'{match[1]}"{new_build_number}"',
+            text,
+        )
+        if count != 1:
+            raise SystemExit(f"{path}: buildNumber 字段不是唯一可替换项")
     return text
 
 
 updates = []
 paths = []
-for index in range(0, len(arguments), 5):
+for index in range(0, len(arguments), 6):
     path = Path(arguments[index])
     paths.append(path)
-    updates.append((path, *arguments[index + 1:index + 5]))
+    updates.append((path, *arguments[index + 1:index + 6]))
 if len(set(paths)) != len(paths):
     raise SystemExit("内部错误: 同一文件不能在一次事务中更新两次")
 
@@ -579,10 +640,10 @@ def cleanup_staged():
 
 
 try:
-    for path, old_version, new_version, new_hash, new_url in updates:
+    for path, *fields in updates:
         original = path.read_bytes()
         mode = path.stat().st_mode
-        text = render(path, old_version, new_version, new_hash, new_url)
+        text = render(path, *fields)
         fd, temporary = tempfile.mkstemp(
             prefix=f".{path.name}.", dir=str(path.parent), text=True
         )
@@ -758,6 +819,23 @@ if check_requested "workbuddy"; then
   fi
 fi
 
+if check_requested "intellij-idea" && load_intellij_idea_metadata; then
+  current_intellij_idea=$(get_current_version "intellij-idea")
+  if [ "$current_intellij_idea" = "$intellij_idea_latest" ]; then
+    echo "✅ intellij-idea: $current_intellij_idea (已是最新)"
+  elif version_is_newer "$current_intellij_idea" "$intellij_idea_latest"; then
+    echo "🔄 intellij-idea: $current_intellij_idea → $intellij_idea_latest"
+    has_updates=true
+    updates+="intellij-idea: $current_intellij_idea → $intellij_idea_latest"$'\n'
+    if [ -f "$PKGS_DIR/intellij-idea/default.nix" ]; then
+      intellij_idea_update_available=true
+      has_applyable_updates=true
+    fi
+  else
+    echo "✅ intellij-idea: $current_intellij_idea (高于上游 $intellij_idea_latest)"
+  fi
+fi
+
 if [ "${1:-}" = "--apply" ] && [ "$codex_update_available" = true ]; then
   verify_codex_asset || true
 fi
@@ -779,7 +857,7 @@ else
 fi
 print_status_markers
 
-# --apply 模式: 只应用已完成版本、hash 和下载校验的更新
+# --apply 模式: 只应用通过上游元数据及完整性校验的更新
 if [ "${1:-}" = "--apply" ]; then
   echo ""
   echo "=== 应用更新 ==="
@@ -795,6 +873,7 @@ if [ "${1:-}" = "--apply" ]; then
       "$codex_latest"
       "$codex_sri"
       ""
+      ""
     )
   fi
   if [ "$chatgpt_update_available" = true ]; then
@@ -803,6 +882,7 @@ if [ "${1:-}" = "--apply" ]; then
       "$current_chatgpt"
       "$chatgpt_latest"
       "$chatgpt_sri"
+      ""
       ""
     )
   fi
@@ -813,6 +893,7 @@ if [ "${1:-}" = "--apply" ]; then
       "$cc_switch_gui_latest"
       "$cc_switch_gui_sri"
       ""
+      ""
     )
   fi
   if [ "$workbuddy_update_available" = true ]; then
@@ -822,6 +903,17 @@ if [ "${1:-}" = "--apply" ]; then
       "$workbuddy_latest"
       "$workbuddy_apply_sri"
       "$workbuddy_url"
+      ""
+    )
+  fi
+  if [ "$intellij_idea_update_available" = true ]; then
+    apply_arguments+=(
+      "$PKGS_DIR/intellij-idea/default.nix"
+      "$current_intellij_idea"
+      "$intellij_idea_latest"
+      "$intellij_idea_sri"
+      ""
+      "$intellij_idea_build_number"
     )
   fi
   if [ "${#apply_arguments[@]}" -gt 0 ]; then
@@ -842,6 +934,9 @@ if [ "${1:-}" = "--apply" ]; then
   fi
   if [ "$workbuddy_update_available" = true ]; then
     echo "📝 workbuddy: $current_workbuddy → $workbuddy_latest (版本、hash 与 URL 已同步更新)"
+  fi
+  if [ "$intellij_idea_update_available" = true ]; then
+    echo "📝 intellij-idea: $current_intellij_idea → $intellij_idea_latest (版本、构建号与 hash 已同步更新)"
   fi
 fi
 

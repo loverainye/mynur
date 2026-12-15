@@ -11,6 +11,10 @@ on:
         description: Git revision to build
         required: false
         type: string
+      skip_intellij_idea:
+        description: Skip the standalone IntelliJ IDEA build
+        default: false
+        type: boolean
 
 jobs:
   build:
@@ -42,3 +46,25 @@ jobs:
             --skip-cached \
             --no-link \
             --fail-fast
+
+  build-intellij-idea:
+    name: Build IntelliJ IDEA
+    if: ${{ !inputs.skip_intellij_idea }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: cachix/install-nix-action@v27
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build and verify IntelliJ IDEA
+        run: |
+          output=$(nix build .#intellij-idea --no-link --print-out-paths --print-build-logs)
+          test -x "$output/bin/intellij-idea"
+          expected=$(nix eval --json .#intellij-idea --apply 'pkg: { inherit (pkg) version buildNumber; }')
+          product_info=$(find "$output" -maxdepth 2 -name product-info.json -print -quit)
+          jq -e --argjson expected "$expected" '{version, buildNumber} == $expected' "$product_info"

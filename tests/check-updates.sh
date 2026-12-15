@@ -17,6 +17,8 @@ workbuddy_fixture_url="https://download.codebuddy.cn/workbuddy/saas/linux-x64-de
 workbuddy_fixture_hash="sha256-xdtfJpVhgiybCsFokec7kAVtrEoTQ2lwADberpJ3sGI="
 workbuddy_update_version="5.5.4.12345678"
 workbuddy_update_url="https://download.codebuddy.cn/workbuddy/saas/linux-x64-deb/WorkBuddy-linux-x64-deb-${workbuddy_update_version}-abcdef12.deb"
+intellij_idea_fixture_version="2026.3"
+intellij_idea_update_version="2026.3.1"
 
 current_cc_switch_gui_version=$(grep -oP 'version\s*=\s*"\K[^"]+' \
   "$repo_root/pkgs/cc-switch-gui/default.nix")
@@ -68,6 +70,18 @@ case "$url" in
     ;;
   *copilot.tencent.com/v2/update?platform=workbuddy-linux-x64-deb)
     printf '%s\n' "$MOCK_WORKBUDDY_METADATA"
+    ;;
+  'https://data.services.jetbrains.com/products/releases?code=IIU&latest=true&type=release')
+    version="${MOCK_INTELLIJ_IDEA_VERSION:-2026.3}"
+    asset="https://download.jetbrains.com/idea/idea-$version.tar.gz"
+    printf '{"IIU":[{"version":"%s","build":"%s","type":"release","downloads":{"linux":{"link":"%s","checksumLink":"%s.sha256"}}}]}\n' \
+      "$version" "${MOCK_INTELLIJ_IDEA_BUILD:-263.7307.200}" "$asset" "$asset"
+    ;;
+  https://download.jetbrains.com/idea/idea-*.tar.gz.sha256)
+    filename="${url##*/}"
+    printf '%s *%s\n' \
+      "${MOCK_INTELLIJ_IDEA_CHECKSUM:-4c7d26bd9241e188f6a419c22d22ce08510fd0a769489573626987bed15ea4f5}" \
+      "${filename%.sha256}"
     ;;
   *)
     printf '[]\n'
@@ -124,6 +138,11 @@ sed -i \
   -e "s#url = \"[^\"]*\"#url = \"$workbuddy_fixture_url\"#" \
   -e "s#hash = \"sha256-[^\"]*\"#hash = \"$workbuddy_fixture_hash\"#" \
   "$codex_fixture_root/pkgs/workbuddy/default.nix"
+sed -i \
+  -e "s/version = \"[^\"]*\"/version = \"$intellij_idea_fixture_version\"/" \
+  -e 's/buildNumber = "[^"]*"/buildNumber = "263.7307.200"/' \
+  -e 's#hash = "sha256-[^"]*"#hash = "sha256-alP/cfSgat1Ml+3E7+hsgxGf+C5bXp8dti/JWZW9ayU="#' \
+  "$codex_fixture_root/pkgs/intellij-idea/default.nix"
 
 output=$(PATH="$tmp_dir/bin:$PATH" \
   CHECK_UPDATES_REPO_ROOT="$codex_fixture_root" \
@@ -140,6 +159,7 @@ grep -q '^🔄 oh-my-opencode: .* → 5.0.0-beta.10$' <<< "$output"
 grep -q '^✅ opencode-cli: 1.18.18 (高于上游 1.18.17)$' <<< "$output"
 grep -Fq "✅ cc-switch-gui: $current_cc_switch_gui_version (已是最新)" <<< "$output"
 grep -Fq "✅ workbuddy: $workbuddy_fixture_version (已是最新)" <<< "$output"
+grep -Fq "✅ intellij-idea: $intellij_idea_fixture_version (已是最新)" <<< "$output"
 if grep -q '^🔄 opencode-cli:' <<< "$output"; then
   echo "不应把较旧的上游版本当作更新" >&2
   exit 1
@@ -409,5 +429,32 @@ grep -Fq "url = \"$workbuddy_update_url\"" \
 grep -Fq "hash = \"$workbuddy_fixture_hash\"" \
   "$workbuddy_apply_root/pkgs/workbuddy/default.nix"
 cmp "$tmp_dir/workbuddy-before.nix" "$codex_fixture_root/pkgs/workbuddy/default.nix"
+
+intellij_idea_root="$tmp_dir/intellij-idea"
+mkdir -p "$intellij_idea_root/pkgs/intellij-idea"
+intellij_idea_file="$intellij_idea_root/pkgs/intellij-idea/default.nix"
+cp "$codex_fixture_root/pkgs/intellij-idea/default.nix" "$intellij_idea_file"
+check_intellij_idea() {
+  PATH="$tmp_dir/bin:$PATH" \
+    CHECK_UPDATES_ONLY=intellij-idea \
+    CHECK_UPDATES_REPO_ROOT="$intellij_idea_root" \
+    MOCK_INTELLIJ_IDEA_VERSION="$intellij_idea_update_version" \
+    MOCK_INTELLIJ_IDEA_BUILD="263.8311.190" \
+    bash "$repo_root/scripts/check-updates.sh" "$@"
+}
+
+if output=$(MOCK_INTELLIJ_IDEA_CHECKSUM=invalid check_intellij_idea --apply 2>&1); then
+  echo "IntelliJ IDEA 校验值无效时，更新应失败" >&2
+  exit 1
+fi
+grep -q '^CHECK_UPDATES_FAILURES=intellij-idea: 官方 SHA-256 校验值无效;' <<< "$output"
+cmp "$codex_fixture_root/pkgs/intellij-idea/default.nix" "$intellij_idea_file"
+
+output=$(check_intellij_idea --apply)
+grep -Fq "intellij-idea: $intellij_idea_fixture_version → $intellij_idea_update_version" <<< "$output"
+grep -q '^CHECK_UPDATES_HAS_APPLYABLE_UPDATES=true$' <<< "$output"
+grep -Fq "version = \"$intellij_idea_update_version\";" "$intellij_idea_file"
+grep -Fq 'buildNumber = "263.8311.190";' "$intellij_idea_file"
+grep -Fq 'hash = "sha256-TH0mvZJB4Yj2pBnCLSLOCFEP0KdpSJVzYmmHvtFepPU=";' "$intellij_idea_file"
 
 echo "check-updates tests passed"

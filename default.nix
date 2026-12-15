@@ -33,4 +33,5 @@
   fcitx5-vinput = pkgs.callPackage ./pkgs/fcitx5-vinput { };
   wechatpay-dev-cli = pkgs.callPackage ./pkgs/wechatpay-dev-cli { };
   rustgrid = pkgs.callPackage ./pkgs/rustgrid { };
+  intellij-idea = pkgs.callPackage ./pkgs/intellij-idea { };
 }
