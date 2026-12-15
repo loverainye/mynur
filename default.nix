@@ -34,4 +34,6 @@
   wechatpay-dev-cli = pkgs.callPackage ./pkgs/wechatpay-dev-cli { };
   rustgrid = pkgs.callPackage ./pkgs/rustgrid { };
   intellij-idea = pkgs.callPackage ./pkgs/intellij-idea { };
+  univpn = pkgs.callPackage ./pkgs/univpn { };
+  openunivpn = pkgs.callPackage ./pkgs/openunivpn { };
 }

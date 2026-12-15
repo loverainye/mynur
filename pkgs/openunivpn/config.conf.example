@@ -1,0 +1,16 @@
+[auth]
+username =
+password =
+mac_address =
+
+[gateway]
+list =
+tls_verify = true
+
+[tun]
+name = cnem0
+extra_routes =
+
+[dns]
+backend = resolvconf
+resolvconf_iface = vpn-openunivpn

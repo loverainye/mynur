@@ -44,5 +44,7 @@
       };
 
       overlays.default = import ./overlay.nix;
+      nixosModules.univpn = import ./pkgs/univpn/module.nix self;
+      nixosModules.openunivpn = import ./pkgs/openunivpn/module.nix self;
     };
 }
