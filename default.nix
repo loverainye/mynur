@@ -21,6 +21,7 @@
   opencode-bridge = pkgs.callPackage ./pkgs/opencode-bridge { };
   graphify = pkgs.callPackage ./pkgs/graphify { };
   dingtalk = pkgs.callPackage ./pkgs/dingtalk { };
+  xwayland-satellite = pkgs.callPackage ./pkgs/xwayland-satellite { };
   duckdb-odbc = pkgs.callPackage ./pkgs/duckdb-odbc { };
   warpd = pkgs.callPackage ./pkgs/warpd { };
   rustdesk = pkgs.callPackage ./pkgs/rustdesk { };

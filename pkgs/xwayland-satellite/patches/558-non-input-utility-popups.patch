@@ -1,0 +1,107 @@
+Backport https://github.com/Supreeeme/xwayland-satellite/pull/558
+Original commit aa4f6df497eb6900bc26e7a71bdf09425a76d512
+
+Keep the v0.8.3 rule for fixed-size utility windows. Apply the transient
+parent requirement to the new non-input case.
+
+diff --git a/src/xstate/mod.rs b/src/xstate/mod.rs
+--- a/src/xstate/mod.rs
++++ b/src/xstate/mod.rs
+@@ -667,6 +667,7 @@
+             motif_wm_hints,
+             wm_class,
+             wm_normal_hints: size_hints,
++            wm_hints,
+         };
+         let role = heuristics.guess_window_role(&self.window_atoms);
+         if log::log_enabled!(target: "window_role_heuristics", log::Level::Debug) {
+@@ -1151,6 +1152,7 @@
+     motif_wm_hints: Option<motif::Hints>,
+     wm_class: Option<String>,
+     wm_normal_hints: Option<WmNormalHints>,
++    wm_hints: Option<WmHints>,
+ }
+ impl WindowRoleHeuristics {
+     fn guess_window_role(&self, window_atoms: &WindowTypes) -> WindowRole {
+@@ -1200,7 +1202,10 @@
+                     );
+                 }
+                 x if x == window_atoms.utility => {
+-                    return WindowRole::new_basic(motif_no_decor && forced_size);
++                    let non_input_popup = self.wm_hints.is_some_and(|hints| !hints.accepts_input);
++                    return WindowRole::new_basic(
++                        motif_no_decor && (forced_size || (self.has_transient_for && non_input_popup)),
++                    );
+                 }
+                 x if x == window_atoms.splash => return WindowRole::Splash,
+                 x if [
+@@ -1225,7 +1230,7 @@
+     fn log(&self, connection: &xcb::Connection) -> String {
+         format!(
+             "override_redirect: {}, has_transient_for: {}, window_types: {:?}, \
+-            motif_wm_hints: {:?}, wm_class: {:?}, wm_normal_hints: {:?}",
++            motif_wm_hints: {:?}, wm_class: {:?}, wm_normal_hints: {:?}, wm_hints: {:?}",
+             self.override_redirect,
+             self.has_transient_for,
+             self.window_types
+@@ -1235,6 +1240,7 @@
+             self.motif_wm_hints,
+             self.wm_class,
+             self.wm_normal_hints,
++            self.wm_hints,
+         )
+     }
+ }
+diff --git a/src/xstate/tests.rs b/src/xstate/tests.rs
+--- a/src/xstate/tests.rs
++++ b/src/xstate/tests.rs
+@@ -103,7 +103,7 @@
+
+ mod window_role_heuristics {
+     use super::WmNormalHints;
+-    use crate::xstate::{WindowRole, WindowRoleHeuristics, WindowTypes, motif};
++    use crate::xstate::{WindowRole, WindowRoleHeuristics, WindowTypes, WmHints, motif};
+     use xcb::x::Gravity;
+
+     #[test]
+@@ -240,6 +240,7 @@
+             window_types: vec![win_types.utility, win_types.normal],
+             wm_class: Some("wechat".into()),
+             wm_normal_hints: Some(wm_normal_hints.into()),
++            wm_hints: None,
+         };
+         assert_eq!(win.guess_window_role(&win_types), WindowRole::Popup);
+     }
+@@ -261,6 +262,7 @@
+             window_types: vec![win_types.utility],
+             motif_wm_hints: Some(motif::Hints::from([0x2_u32, 0, 0, 0, 0].as_slice())),
+             wm_class: Some("Godot".into()),
++            wm_hints: None,
+         };
+         assert_eq!(win.guess_window_role(&win_types), WindowRole::Popup);
+     }
+@@ -338,6 +340,24 @@
+             ..Default::default()
+         };
+         assert_eq!(win.guess_window_role(&win_types), WindowRole::Toplevel);
++    }
++
++    #[test]
++    fn non_input_utility_popup() {
++        let win_types = WindowTypes::new();
++        let wm_normal_hints = WmNormalHints::new().min_size(300, 123).max_size(300, 32767);
++        let win = WindowRoleHeuristics {
++            has_transient_for: true,
++            window_types: vec![win_types.utility, win_types.normal],
++            motif_wm_hints: Some(motif::Hints::from([0x2_u32, 0, 0, 0, 0].as_slice())),
++            wm_normal_hints: Some(wm_normal_hints.into()),
++            wm_hints: Some(WmHints {
++                accepts_input: false,
++                ..Default::default()
++            }),
++            ..Default::default()
++        };
++        assert_eq!(win.guess_window_role(&win_types), WindowRole::Popup);
+     }
+
+     // https://github.com/Supreeeme/xwayland-satellite/issues/356
