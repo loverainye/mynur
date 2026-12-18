@@ -6,14 +6,14 @@
 }:
 
 let
-  buildNumber = "263.8311.190";
+  buildNumber = "263.9005.84";
 in
 intellij-idea.overrideAttrs (finalAttrs: previousAttrs: {
-  version = "2026.3.1";
+  version = "2026.3.2";
 
   src = fetchurl {
     url = "https://download.jetbrains.com/idea/idea-${finalAttrs.version}.tar.gz";
-    hash = "sha256-TH0mvZJB4Yj2pBnCLSLOCFEP0KdpSJVzYmmHvtFepPU=";
+    hash = "sha256-wZRhZZ3AfsWBy05DuK0YSaQkK9kLV0OVGHdIzB6HkHA=";
   };
 
   # Older nixpkgs installs the launchers as idea and idea-remote-dev-server.
